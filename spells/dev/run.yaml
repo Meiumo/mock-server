@@ -1,0 +1,35 @@
+name: run
+description: Build and run the mock server locally
+runtime: bash
+tags: [dev, server]
+
+params:
+  port:
+    type: int
+    default: 8080
+  flaky_rate:
+    type: float
+    default: 0.3
+    min: 0.0
+    max: 1.0
+  redis_addr:
+    type: string
+    default: "localhost:6379"
+    required: false
+  kafka_brokers:
+    type: string
+    default: "localhost:9092"
+    required: false
+
+run: |
+  set -e
+  cd "$(git rev-parse --show-toplevel 2>/dev/null || echo .)"
+  echo "Building..."
+  go build -o /tmp/mock-server ./cmd/server
+
+  echo "Starting on :{{ .port }}"
+  LISTEN_ADDR=":{{ .port }}" \
+  FLAKY_RATE="{{ .flaky_rate }}" \
+  REDIS_ADDR="{{ .redis_addr }}" \
+  KAFKA_BROKERS="{{ .kafka_brokers }}" \
+  /tmp/mock-server </dev/null

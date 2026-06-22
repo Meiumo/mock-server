@@ -1,0 +1,48 @@
+name: smoke
+description: Quick smoke test - hit every endpoint once and print status codes
+runtime: bash
+tags: [dev, test]
+
+params:
+  base_url:
+    type: string
+    default: "http://localhost:8080"
+
+run: |
+  BASE="{{ .base_url }}"
+  PASS=0
+  FAIL=0
+
+  check() {
+    local method="$1" url="$2" expected="$3" body="$4"
+    if [ -n "$body" ]; then
+      actual=$(curl -s -o /dev/null -w "%{http_code}" -X "$method" \
+        -H "Content-Type: application/json" -d "$body" "$url")
+    else
+      actual=$(curl -s -o /dev/null -w "%{http_code}" -X "$method" "$url")
+    fi
+    if [ "$actual" = "$expected" ]; then
+      echo "  OK  [$actual] $method $url"
+      PASS=$((PASS+1))
+    else
+      echo " FAIL [$actual != $expected] $method $url"
+      FAIL=$((FAIL+1))
+    fi
+  }
+
+  echo "=== Smoke test: $BASE ==="
+
+  check GET  "$BASE/health"          200
+  check GET  "$BASE/ready"           200
+  check GET  "$BASE/metrics"         200
+  check GET  "$BASE/api/v1/users"    200
+  check POST "$BASE/api/v1/users"    201 '{"name":"Test User","email":"t@example.com"}'
+  check POST "$BASE/api/v1/users"    422 '{"name":"","email":""}'
+  check GET  "$BASE/api/v1/orders"   200
+  check POST "$BASE/api/v1/orders"   201 '{"user_id":"user-0001","item":"Test Item","amount":9.99}'
+  check GET  "$BASE/api/v1/orders/nonexistent" 404
+  check GET  "$BASE/admin/chaos"     200
+
+  echo ""
+  echo "Results: $PASS passed, $FAIL failed"
+  [ "$FAIL" -eq 0 ]

@@ -1,0 +1,12 @@
+name: reset
+description: Reset all chaos state to defaults
+runtime: bash
+tags: [chaos]
+
+params:
+  base_url:
+    type: string
+    default: "http://localhost:8080"
+
+run: |
+  curl -s -X POST "{{ .base_url }}/admin/chaos/reset" | python3 -m json.tool

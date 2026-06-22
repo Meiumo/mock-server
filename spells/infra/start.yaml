@@ -1,0 +1,37 @@
+name: start
+description: Scale up all workloads
+runtime: bash
+tags: [infra, k8s]
+
+run: |
+  set -e
+  export KUBECONFIG="$HOME/.kube/config-k3s"
+  ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+
+  echo "==> mock-server"
+  kubectl apply -f "$ROOT/k8s/mock-server/deployment.yaml"
+
+  echo "==> Prometheus"
+  kubectl scale statefulset prometheus -n monitoring --replicas=1
+
+  echo "==> Grafana"
+  kubectl scale statefulset grafana -n monitoring --replicas=1
+
+  echo "==> Alertmanager"
+  kubectl scale statefulset alertmanager -n monitoring --replicas=1
+
+  echo "==> node-exporter"
+  kubectl patch daemonset node-exporter -n monitoring -p '{"spec":{"template":{"spec":{"nodeSelector":null}}}}'
+
+  echo "==> cAdvisor"
+  kubectl patch daemonset cadvisor -n monitoring -p '{"spec":{"template":{"spec":{"nodeSelector":null}}}}'
+
+  echo ""
+  echo "==> Waiting..."
+  kubectl rollout status deployment/mock-server -n mock-server
+  kubectl rollout status statefulset/prometheus -n monitoring
+
+  echo ""
+  echo "==> Pods status"
+  kubectl get pods -n mock-server
+  kubectl get pods -n monitoring

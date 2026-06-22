@@ -1,0 +1,31 @@
+name: spike
+description: Traffic spike - ramp workers up over ramp_duration, then sustain, then stop
+runtime: bash
+tags: [load, spike]
+
+params:
+  base_url:
+    type: string
+    default: "http://localhost:8080"
+  peak_concurrency:
+    type: int
+    default: 50
+    min: 5
+    max: 500
+  ramp:
+    type: string
+    default: "5s"
+  sustain:
+    type: string
+    default: "15s"
+
+run: |
+  set -e
+  ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+  go build -o /tmp/loadgen "$ROOT/cmd/loadgen"
+  /tmp/loadgen \
+    -mode spike \
+    -base "{{ .base_url }}" \
+    -peak {{ .peak_concurrency }} \
+    -ramp "{{ .ramp }}" \
+    -sustain "{{ .sustain }}"

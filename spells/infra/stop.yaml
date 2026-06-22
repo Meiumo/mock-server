@@ -1,0 +1,31 @@
+name: stop
+description: Scale down all workloads to zero
+runtime: bash
+tags: [infra, k8s]
+
+run: |
+  set -e
+  export KUBECONFIG="$HOME/.kube/config-k3s"
+
+  echo "==> mock-server"
+  kubectl scale deployment mock-server -n mock-server --replicas=0
+
+  echo "==> Prometheus"
+  kubectl scale statefulset prometheus -n monitoring --replicas=0
+
+  echo "==> Grafana"
+  kubectl scale statefulset grafana -n monitoring --replicas=0
+
+  echo "==> Alertmanager"
+  kubectl scale statefulset alertmanager -n monitoring --replicas=0
+
+  echo "==> node-exporter"
+  kubectl patch daemonset node-exporter -n monitoring -p '{"spec":{"template":{"spec":{"nodeSelector":{"non-existing":"true"}}}}}'
+
+  echo "==> cAdvisor"
+  kubectl patch daemonset cadvisor -n monitoring -p '{"spec":{"template":{"spec":{"nodeSelector":{"non-existing":"true"}}}}}'
+
+  echo ""
+  echo "==> Done. All workloads stopped."
+  kubectl get pods -n mock-server
+  kubectl get pods -n monitoring

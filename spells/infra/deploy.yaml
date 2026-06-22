@@ -1,0 +1,41 @@
+name: deploy
+description: Apply all Kubernetes manifests to the cluster
+runtime: bash
+tags: [infra, k8s]
+
+params:
+  kubeconfig:
+    type: string
+    default: "~/.kube/config-k3s"
+    required: false
+
+run: |
+  set -e
+  export KUBECONFIG="$HOME/.kube/config-k3s"
+  ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+
+  echo "==> Namespaces"
+  kubectl apply -f "$ROOT/k8s/namespace.yaml"
+
+  echo "==> mock-server"
+  kubectl apply -f "$ROOT/k8s/mock-server/"
+
+  echo "==> Prometheus"
+  kubectl apply -f "$ROOT/k8s/monitoring/prometheus/"
+
+  echo "==> Grafana"
+  kubectl apply -f "$ROOT/k8s/monitoring/grafana/"
+
+  echo "==> Alertmanager"
+  kubectl apply -f "$ROOT/k8s/monitoring/alertmanager/"
+
+  echo "==> node-exporter"
+  kubectl apply -f "$ROOT/k8s/monitoring/node-exporter/"
+
+  echo "==> cAdvisor"
+  kubectl apply -f "$ROOT/k8s/monitoring/cadvisor/"
+
+  echo ""
+  echo "==> Pods status"
+  kubectl get pods -n mock-server
+  kubectl get pods -n monitoring

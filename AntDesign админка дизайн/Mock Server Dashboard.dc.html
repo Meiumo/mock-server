@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *{ box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body { font-family: 'Manrope', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-thumb { background: #d7dae6; border-radius: 8px; }
+    @keyframes dashPulse { 0%,100%{ opacity: 1; } 50%{ opacity: .35; } }
+    @keyframes liveBlink { 0%,100%{ transform: scale(1); opacity:1; } 50%{ transform: scale(.6); opacity:.5; } }
+    .crange{ -webkit-appearance:none; appearance:none; width:100%; height:6px; border-radius:999px; outline:none; cursor:pointer; }
+    .crange::-webkit-slider-thumb{ -webkit-appearance:none; appearance:none; width:18px; height:18px; border-radius:50%; background:#fff; border:2.5px solid var(--acc,#6366f1); box-shadow:0 2px 7px rgba(20,23,34,.22); cursor:pointer; }
+    .crange::-moz-range-thumb{ width:18px; height:18px; border-radius:50%; background:#fff; border:2.5px solid var(--acc,#6366f1); box-shadow:0 2px 7px rgba(20,23,34,.22); cursor:pointer; }
+    .cnum{ font-family:'JetBrains Mono',monospace; font-size:14px; font-weight:600; color:#14172a; border:none; outline:none; background:transparent; width:100%; }
+    .cnum::-webkit-outer-spin-button, .cnum::-webkit-inner-spin-button{ -webkit-appearance:none; margin:0; }
+    .cnum[type=number]{ -moz-appearance:textfield; }
+  </style>
+</helmet>
+
+<div style="display: flex; min-height: 100vh; background: #f6f7fb; color: #14172a;">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside style="width: 248px; flex-shrink: 0; background: #ffffff; border-right: 1px solid #ecedf4; display: flex; flex-direction: column; padding: 22px 16px; position: sticky; top: 0; height: 100vh;">
+    <div style="display: flex; align-items: center; gap: 11px; padding: 6px 8px 22px;">
+      <div style="width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, {{ accent }}, {{ accentDeep }}); display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 16px -4px {{ accentGlow }};">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 7l8-4 8 4v10l-8 4-8-4V7z" stroke="white" stroke-width="1.8" stroke-linejoin="round"/><path d="M4 7l8 4 8-4M12 11v10" stroke="white" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      </div>
+      <div style="line-height: 1.1;">
+        <div style="font-size: 15px; font-weight: 800; letter-spacing: -0.3px;">Mockbird</div>
+        <div style="font-size: 11px; color: #9499ad; font-weight: 600;">mock-server</div>
+      </div>
+    </div>
+
+    <nav style="display: flex; flex-direction: column; gap: 3px;">
+      <sc-for list="{{ nav }}" as="item" hint-placeholder-count="3">
+        <div style="{{ item.style }}" onClick="{{ item.onClick }}">
+          <span style="display: flex; width: 19px; height: 19px;" data-icon="{{ item.icon }}"></span>
+          <span style="flex: 1;">{{ item.label }}</span>
+          <sc-if value="{{ item.badge }}" hint-placeholder-val="">
+            <span style="{{ item.badgeStyle }}">{{ item.badge }}</span>
+          </sc-if>
+        </div>
+      </sc-for>
+    </nav>
+
+    <div style="margin-top: auto; padding: 14px; border-radius: 14px; background: #f6f7fb; border: 1px solid #ecedf4;">
+      <div style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700;">
+        <span style="width: 8px; height: 8px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 3px #10b98122; animation: dashPulse 2s infinite;"></span>
+        Server running
+      </div>
+      <div style="font-size: 11.5px; color: #9499ad; margin-top: 6px; font-family: 'JetBrains Mono', monospace;">localhost:4000 · v2.4.1</div>
+    </div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <main style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+
+    <!-- topbar -->
+    <header style="display: flex; align-items: center; gap: 18px; padding: 20px 32px; border-bottom: 1px solid #ecedf4; background: #ffffffcc; backdrop-filter: blur(8px); position: sticky; top: 0; z-index: 5;">
+      <div style="flex: 1; min-width: 0;">
+        <h1 style="margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.5px;">{{ pageTitle }}</h1>
+        <div style="font-size: 12.5px; color: #9499ad; font-weight: 600; margin-top: 2px;">{{ pageSub }}</div>
+      </div>
+
+      <sc-if value="{{ isMetrics }}" hint-placeholder-val="">
+        <div style="display: flex; align-items: center; gap: 9px; background: #10b9811a; border: 1px solid #10b98133; color: #059669; font-weight: 800; font-size: 12.5px; padding: 9px 15px; border-radius: 999px; letter-spacing: 0.2px;">
+          <span style="width: 8px; height: 8px; border-radius: 50%; background: #10b981; animation: liveBlink 1.4s infinite;"></span>
+          LIVE
+        </div>
+      </sc-if>
+      <sc-if value="{{ isChaos }}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; align-items: center; gap: 11px;">
+          <div style="{{ cbBadgeStyle }}">CB: {{ cb }}</div>
+          <div style="display: flex; align-items: center; gap: 7px; background: #fff; border: 1px solid #ecedf4; color: #6b7185; font-weight: 700; font-size: 13px; padding: 9px 14px; border-radius: 11px; cursor: pointer;" onClick="{{ reset }}">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M4 4v6h6M20 20v-6h-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 9a8 8 0 00-14-3M5 15a8 8 0 0014 3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Reset all
+          </div>
+        </div>
+      </sc-if>
+    </header>
+
+    <!-- ============================ CHAOS TAB ============================ -->
+    <sc-if value="{{ isChaos }}" hint-placeholder-val="{{ true }}">
+    <div style="flex: 1; padding: 26px 32px 40px; display: flex; flex-direction: column; gap: 18px;">
+      <section style="background: #fff; border: 1px solid #ecedf4; border-radius: 18px; box-shadow: 0 1px 2px #1417220a; padding: 26px 28px;">
+        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 24px;">
+          <span style="display:flex; width:18px; height:18px; color: {{ accent }};" data-icon="bolt"></span>
+          <h2 style="margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -0.3px;">Fault injection</h2>
+          <span style="font-family:'JetBrains Mono',monospace; font-size:11.5px; color:#9499ad; font-weight:600;">applies to all mocked routes</span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 30px;">
+          <!-- flaky rate -->
+          <div>
+            <div style="display: flex; align-items: baseline; gap: 8px; margin-bottom: 16px;">
+              <span style="font-size: 13.5px; font-weight: 700;">Flaky rate</span>
+              <span style="font-family:'JetBrains Mono',monospace; font-size:11.5px; color:#9499ad;">/api/v1/flaky</span>
+              <span style="margin-left:auto; font-size:15px; font-weight:800; color:{{ accentDeep }}; font-variant-numeric:tabular-nums;">{{ flaky }}%</span>
+            </div>
+            <input type="range" min="0" max="100" step="1" value="{{ flaky }}" onInput="{{ onFlaky }}" class="crange" style="{{ flakyTrack }}"/>
+            <div style="display:flex; justify-content:space-between; margin-top:9px; font-size:11px; color:#b3b7c8; font-weight:600; font-family:'JetBrains Mono',monospace;">
+              <span>0</span><span>50%</span><span>100%</span>
+            </div>
+          </div>
+          <!-- latency multiplier -->
+          <div>
+            <div style="display: flex; align-items: baseline; gap: 8px; margin-bottom: 16px;">
+              <span style="font-size: 13.5px; font-weight: 700;">Latency multiplier</span>
+              <span style="font-family:'JetBrains Mono',monospace; font-size:11.5px; color:#9499ad;">all delays</span>
+              <span style="margin-left:auto; font-size:15px; font-weight:800; color:{{ accentDeep }}; font-variant-numeric:tabular-nums;">{{ latency }}×</span>
+            </div>
+            <input type="range" min="0" max="5" step="0.1" value="{{ latency }}" onInput="{{ onLatency }}" class="crange" style="{{ latencyTrack }}"/>
+            <div style="display:flex; justify-content:space-between; margin-top:9px; font-size:11px; color:#b3b7c8; font-weight:600; font-family:'JetBrains Mono',monospace;">
+              <span>0×</span><span>1×</span><span>2×</span><span>5×</span>
+            </div>
+          </div>
+          <!-- slow range -->
+          <div>
+            <div style="display: flex; align-items: baseline; gap: 8px; margin-bottom: 16px;">
+              <span style="font-size: 13.5px; font-weight: 700;">Slow range</span>
+              <span style="font-family:'JetBrains Mono',monospace; font-size:11.5px; color:#9499ad;">/api/v1/slow · ms</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <div style="flex:1; display:flex; align-items:center; gap:8px; background:#f6f7fb; border:1px solid #e6e8f1; border-radius:11px; padding:9px 12px;">
+                <span style="font-size:11px; font-weight:800; color:#9499ad; text-transform:uppercase; letter-spacing:0.5px;">min</span>
+                <input type="number" value="{{ slowMin }}" onInput="{{ onSlowMin }}" class="cnum"/>
+              </div>
+              <span style="color:#c2c5d4; font-weight:700;">–</span>
+              <div style="flex:1; display:flex; align-items:center; gap:8px; background:#f6f7fb; border:1px solid #e6e8f1; border-radius:11px; padding:9px 12px;">
+                <span style="font-size:11px; font-weight:800; color:#9499ad; text-transform:uppercase; letter-spacing:0.5px;">max</span>
+                <input type="number" value="{{ slowMax }}" onInput="{{ onSlowMax }}" class="cnum"/>
+              </div>
+            </div>
+            <div style="margin-top:9px; font-size:11px; color:#b3b7c8; font-weight:600;">injected delay window</div>
+          </div>
+        </div>
+
+        <div style="height:1px; background:#f0f1f6; margin:26px 0;"></div>
+
+        <div style="display: grid; grid-template-columns: auto auto 1fr; gap: 26px; align-items: start;">
+          <sc-for list="{{ toggles }}" as="t" hint-placeholder-count="2">
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+              <div style="display:flex; align-items:center; gap:7px;">
+                <span style="width:8px; height:8px; border-radius:50%; background:{{ t.dot }};"></span>
+                <span style="font-size:13.5px; font-weight:700;">{{ t.label }}</span>
+              </div>
+              <div style="{{ t.pillStyle }}" onClick="{{ t.onClick }}">
+                <span style="{{ t.knobStyle }}"></span>
+                <span style="{{ t.textStyle }}">{{ t.text }}</span>
+              </div>
+            </div>
+          </sc-for>
+
+          <!-- circuit breaker -->
+          <div style="display: flex; flex-direction: column; gap: 12px; min-width: 0;">
+            <div style="display:flex; align-items:baseline; gap:8px;">
+              <span style="font-size:13.5px; font-weight:700;">Circuit breaker</span>
+              <span style="font-family:'JetBrains Mono',monospace; font-size:11.5px; color:#9499ad;">/api/v1/orders</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+              <div style="display:flex; background:#f6f7fb; border:1px solid #e6e8f1; border-radius:11px; padding:3px; gap:2px;">
+                <sc-for list="{{ cbOptions }}" as="o" hint-placeholder-count="3">
+                  <span style="{{ o.style }}" onClick="{{ o.onClick }}">{{ o.label }}</span>
+                </sc-for>
+              </div>
+              <span style="font-size:12px; color:#9499ad; font-weight:600;">auto half-open after 30s</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    </sc-if>
+
+    <!-- ============================ METRICS TAB ============================ -->
+    <sc-if value="{{ isMetrics }}" hint-placeholder-val="">
+    <div style="flex: 1; padding: 26px 32px 40px; display: flex; flex-direction: column; gap: 22px;">
+      <section style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px;">
+        <sc-for list="{{ kpis }}" as="k" hint-placeholder-count="4">
+          <div style="background: #fff; border: 1px solid #ecedf4; border-radius: 18px; padding: 18px 18px 14px; box-shadow: 0 1px 2px #1417220a; display: flex; flex-direction: column; gap: 14px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <div style="{{ k.iconWrap }}">
+                <span style="display: flex; width: 17px; height: 17px;" data-icon="{{ k.icon }}"></span>
+              </div>
+              <span style="font-size: 13px; color: #8a90a3; font-weight: 700;">{{ k.label }}</span>
+            </div>
+            <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 8px;">
+              <div>
+                <div style="font-size: 27px; font-weight: 800; letter-spacing: -0.8px; line-height: 1; font-variant-numeric: tabular-nums;">{{ k.value }}</div>
+                <div style="display: flex; align-items: center; gap: 4px; margin-top: 8px; font-size: 12px; font-weight: 700; color: {{ k.deltaColor }};">
+                  <span data-arrow="{{ k.deltaUp }}" style="display: flex;"></span>
+                  {{ k.delta }}
+                  <span style="color: #b3b7c8; font-weight: 600;">vs 1h ago</span>
+                </div>
+              </div>
+              <svg width="74" height="38" viewBox="0 0 74 38" preserveAspectRatio="none" style="overflow: visible;">
+                <polyline points="{{ k.spark }}" fill="none" stroke="{{ k.sparkColor }}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+          </div>
+        </sc-for>
+      </section>
+
+      <section style="display: grid; grid-template-columns: 1.9fr 1fr; gap: 18px;">
+        <div style="background: #fff; border: 1px solid #ecedf4; border-radius: 18px; padding: 22px 24px 16px; box-shadow: 0 1px 2px #1417220a;">
+          <div style="display: flex; align-items: flex-start; gap: 14px; margin-bottom: 18px;">
+            <div style="flex: 1;">
+              <h2 style="margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -0.3px;">Request volume</h2>
+              <div style="font-size: 12.5px; color: #9499ad; font-weight: 600; margin-top: 3px;">Requests per minute · last 60 min</div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 700; color: #8a90a3;">
+              <span style="width: 9px; height: 9px; border-radius: 3px; background: {{ accent }};"></span>
+              req/min
+            </div>
+          </div>
+          <svg viewBox="0 0 720 240" width="100%" height="240" preserveAspectRatio="none" style="display: block;">
+            <defs>
+              <linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="{{ accent }}" stop-opacity="0.22"/>
+                <stop offset="100%" stop-color="{{ accent }}" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <line x1="0" y1="50" x2="720" y2="50" stroke="#f0f1f6" stroke-width="1"/>
+            <line x1="0" y1="110" x2="720" y2="110" stroke="#f0f1f6" stroke-width="1"/>
+            <line x1="0" y1="170" x2="720" y2="170" stroke="#f0f1f6" stroke-width="1"/>
+            <line x1="0" y1="230" x2="720" y2="230" stroke="#eceef4" stroke-width="1"/>
+            <path d="{{ areaPath }}" fill="url(#areaFill)" stroke="none"/>
+            <path d="{{ linePath }}" fill="none" stroke="{{ accent }}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 11px; color: #b3b7c8; font-weight: 600; font-family: 'JetBrains Mono', monospace;">
+            <span>-60m</span><span>-50m</span><span>-40m</span><span>-30m</span><span>-20m</span><span>-10m</span><span>now</span>
+          </div>
+        </div>
+
+        <div style="background: #fff; border: 1px solid #ecedf4; border-radius: 18px; padding: 22px 24px; box-shadow: 0 1px 2px #1417220a; display: flex; flex-direction: column;">
+          <h2 style="margin: 0 0 4px; font-size: 16px; font-weight: 800; letter-spacing: -0.3px;">Status codes</h2>
+          <div style="font-size: 12.5px; color: #9499ad; font-weight: 600;">Live response mix</div>
+          <div style="display: flex; align-items: center; justify-content: center; margin: 10px 0 16px; position: relative;">
+            <svg width="172" height="172" viewBox="0 0 172 172">
+              <circle cx="86" cy="86" r="62" fill="none" stroke="#f0f1f6" stroke-width="18"/>
+              <g transform="rotate(-90 86 86)">
+                <sc-for list="{{ donut }}" as="seg" hint-placeholder-count="3">
+                  <circle cx="86" cy="86" r="62" fill="none" stroke="{{ seg.color }}" stroke-width="18" stroke-linecap="round" stroke-dasharray="{{ seg.dash }}" stroke-dashoffset="{{ seg.offset }}"/>
+                </sc-for>
+              </g>
+            </svg>
+            <div style="position: absolute; text-align: center;">
+              <div style="font-size: 25px; font-weight: 800; letter-spacing: -0.8px; font-variant-numeric: tabular-nums;">98.2%</div>
+              <div style="font-size: 11.5px; color: #9499ad; font-weight: 700;">success</div>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 11px;">
+            <sc-for list="{{ donut }}" as="seg" hint-placeholder-count="3">
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <span style="width: 9px; height: 9px; border-radius: 3px; background: {{ seg.color }};"></span>
+                <span style="font-size: 13px; font-weight: 700; flex: 1;">{{ seg.label }}</span>
+                <span style="font-size: 12.5px; color: #9499ad; font-weight: 600; font-family: 'JetBrains Mono', monospace;">{{ seg.count }}</span>
+                <span style="font-size: 13px; font-weight: 800; width: 42px; text-align: right; font-variant-numeric: tabular-nums;">{{ seg.pct }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </section>
+
+      <section style="background: #fff; border: 1px solid #ecedf4; border-radius: 18px; box-shadow: 0 1px 2px #1417220a; overflow: hidden;">
+        <div style="display: flex; align-items: center; gap: 14px; padding: 18px 24px; border-bottom: 1px solid #f0f1f6;">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -0.3px; flex: 1;">Live request feed</h2>
+          <span style="display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; color: #059669;">
+            <span style="width: 7px; height: 7px; border-radius: 50%; background: #10b981; animation: liveBlink 1.4s infinite;"></span>
+            streaming
+          </span>
+        </div>
+        <div style="display: grid; grid-template-columns: 88px 1fr 96px 110px 90px; padding: 11px 24px; font-size: 11px; font-weight: 700; color: #b3b7c8; text-transform: uppercase; letter-spacing: 0.6px; border-bottom: 1px solid #f0f1f6;">
+          <span>Method</span><span>Endpoint</span><span>Status</span><span>Latency</span><span style="text-align: right;">Time</span>
+        </div>
+        <sc-for list="{{ requests }}" as="r" hint-placeholder-count="6">
+          <div style="display: grid; grid-template-columns: 88px 1fr 96px 110px 90px; align-items: center; padding: 13px 24px; border-bottom: 1px solid #f4f5f9;">
+            <span style="{{ r.methodStyle }}">{{ r.method }}</span>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 500; color: #2d3142;">{{ r.path }}</span>
+            <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: {{ r.statusColor }}; font-family: 'JetBrains Mono', monospace;">
+              <span style="width: 7px; height: 7px; border-radius: 50%; background: {{ r.statusColor }};"></span>{{ r.status }}
+            </span>
+            <span style="font-size: 13px; font-weight: 600; font-family: 'JetBrains Mono', monospace; color: {{ r.latColor }};">{{ r.latency }}</span>
+            <span style="font-size: 12.5px; font-weight: 600; color: #9499ad; text-align: right; font-family: 'JetBrains Mono', monospace;">{{ r.time }}</span>
+          </div>
+        </sc-for>
+      </section>
+    </div>
+    </sc-if>
+
+    <!-- ============================ DATA TAB ============================ -->
+    <sc-if value="{{ isData }}" hint-placeholder-val="">
+    <div style="flex: 1; padding: 26px 32px 40px;">
+      <section style="background: #fff; border: 1px solid #ecedf4; border-radius: 18px; box-shadow: 0 1px 2px #1417220a; overflow: hidden;">
+        <div style="display: flex; align-items: center; gap: 14px; padding: 18px 24px; border-bottom: 1px solid #f0f1f6;">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -0.3px; flex: 1;">Seed collections</h2>
+          <span style="font-family:'JetBrains Mono',monospace; font-size:12px; color:#9499ad; font-weight:600;">in-memory store</span>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 110px 130px 100px; padding: 11px 24px; font-size: 11px; font-weight: 700; color: #b3b7c8; text-transform: uppercase; letter-spacing: 0.6px; border-bottom: 1px solid #f0f1f6;">
+          <span>Collection</span><span>Records</span><span>Last seeded</span><span style="text-align:right;">Action</span>
+        </div>
+        <sc-for list="{{ collections }}" as="c" hint-placeholder-count="4">
+          <div style="display: grid; grid-template-columns: 1fr 110px 130px 100px; align-items: center; padding: 14px 24px; border-bottom: 1px solid #f4f5f9;">
+            <span style="display:flex; align-items:center; gap:11px;">
+              <span style="width:30px; height:30px; border-radius:9px; background:{{ c.tint }}18; color:{{ c.tint }}; display:flex; align-items:center; justify-content:center; font-family:'JetBrains Mono',monospace; font-weight:800; font-size:13px;">{{ c.glyph }}</span>
+              <span style="font-family:'JetBrains Mono',monospace; font-size:13.5px; font-weight:600; color:#2d3142;">{{ c.name }}</span>
+            </span>
+            <span style="font-size:13.5px; font-weight:700; font-variant-numeric:tabular-nums;">{{ c.records }}</span>
+            <span style="font-size:12.5px; color:#9499ad; font-weight:600;">{{ c.seeded }}</span>
+            <span style="text-align:right;"><span style="font-size:12.5px; font-weight:700; color:{{ accentDeep }}; cursor:pointer;">Regenerate</span></span>
+          </div>
+        </sc-for>
+      </section>
+    </div>
+    </sc-if>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1280,&quot;height&quot;:820},&quot;accent&quot;:{&quot;editor&quot;:&quot;color&quot;,&quot;default&quot;:&quot;#6366f1&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;accentDeep&quot;:{&quot;editor&quot;:&quot;color&quot;,&quot;default&quot;:&quot;#4f46e5&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;accentSoft&quot;:{&quot;editor&quot;:&quot;color&quot;,&quot;default&quot;:&quot;#eef0ff&quot;,&quot;tsType&quot;:&quot;string&quot;}}">
+class Component extends DCLogic {
+  state = { tab:'chaos', flaky:100, latency:1, slowMin:500, slowMax:3000,
+    down:{ redis:false, kafka:false }, cb:'half-open',
+    feed:null, series:null };
+
+  icon(name) {
+    const p = {
+      bolt: '<path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/>',
+      metrics: '<path d="M4 19V5M4 19h16M8 16v-4M12 16V9M16 16v-7M20 16v-3" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+      data: '<path d="M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" stroke="currentColor" stroke-width="1.8" fill="none"/>',
+      pulse: '<path d="M3 12h4l2-6 4 12 2-6h6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+      clock: '<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+      alert: '<path d="M12 9v4M12 17h.01M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/>',
+      flame: '<path d="M12 3s5 4 5 9a5 5 0 01-10 0c0-1.5.7-2.8 1.5-3.8.3 1 .9 1.8 1.8 1.8 0-3 1.7-5 1.7-7z" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round"/>'
+    };
+    return `<svg viewBox="0 0 24 24" width="100%" height="100%" style="display:block">${p[name]||''}</svg>`;
+  }
+
+  componentDidMount(){ this.paint(); this.timer=setInterval(()=>{ if(this.state.tab==='metrics') this.tick(); }, 2600); }
+  componentDidUpdate(){ this.paint(); }
+  componentWillUnmount(){ clearInterval(this.timer); }
+
+  paint(){
+    const root = this.el || document;
+    root.querySelectorAll('[data-icon]').forEach(s => { const n=s.getAttribute('data-icon'); if(n && s.dataset.done!==n){ s.innerHTML=this.icon(n); s.dataset.done=n; } });
+    root.querySelectorAll('[data-arrow]').forEach(s => {
+      const up=s.getAttribute('data-arrow');
+      if(s.dataset.done!==up){
+        s.innerHTML = up==='true'
+          ? '<svg viewBox="0 0 24 24" width="13" height="13"><path d="M7 14l5-5 5 5" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+          : '<svg viewBox="0 0 24 24" width="13" height="13"><path d="M7 10l5 5 5-5" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        s.dataset.done=up;
+      }
+    });
+  }
+
+  defaultSeries(){ return [120,150,135,165,180,150,175,215,265,330,390,430,470,450,495,540,575,545,505,470,430,395,350,410]; }
+
+  tick(){
+    const methods=[['GET','#10b981'],['POST', this.accent],['PUT','#0ea5e9'],['DELETE','#f43f5e'],['PATCH','#f59e0b']];
+    const paths=['/api/v1/users/42','/api/v1/orders','/api/v1/products/88','/api/v1/flaky','/api/v1/slow','/api/v1/cart','/api/v1/auth/login','/api/v1/sessions','/api/v1/search?q=mock','/api/v1/health'];
+    const m=methods[Math.floor(Math.random()*methods.length)];
+    const roll=Math.random();
+    let status='200', sc='#10b981';
+    if(roll>0.93){ status='500'; sc='#f43f5e'; } else if(roll>0.84){ status='404'; sc='#f59e0b'; } else if(m[0]==='POST'){ status='201'; }
+    const lat=Math.floor(8+Math.random()*120);
+    const row={ method:m[0], color:m[1], path:paths[Math.floor(Math.random()*paths.length)], status, statusColor:sc, latency:lat+'ms', time:'just now' };
+    const feed=[row, ...(this.state.feed||[])].slice(0,7).map((r,i)=> i===0?r:{...r, time: this.ageLabel(i)});
+    const series=[...(this.state.series || this.defaultSeries())]; series.shift(); series.push(Math.max(40, series[series.length-1]+Math.floor((Math.random()-0.45)*90)));
+    this.setState({ feed, series });
+  }
+  ageLabel(i){ const s=[ '2s ago','6s ago','11s ago','18s ago','25s ago','34s ago','48s ago' ]; return s[i]||(i*8)+'s ago'; }
+
+  sparkPath(data, w=74, h=38){
+    const min=Math.min(...data), max=Math.max(...data), r=(max-min)||1;
+    return data.map((v,i)=>`${(i/(data.length-1)*w).toFixed(1)},${(h-2-((v-min)/r)*(h-6)).toFixed(1)}`).join(' ');
+  }
+
+  areaPaths(data){
+    const W=720, H=240, pad=14;
+    const min=Math.min(...data), max=Math.max(...data), r=(max-min)||1;
+    const X=i=>(i/(data.length-1)*W);
+    const Y=v=>(H-pad-((v-min)/r)*(H-pad*2-10));
+    const pts=data.map((v,i)=>[X(i),Y(v)]);
+    let line=`M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+    for(let i=1;i<pts.length;i++){
+      const [x0,y0]=pts[i-1],[x1,y1]=pts[i]; const cx=(x0+x1)/2;
+      line+=` C ${cx.toFixed(1)} ${y0.toFixed(1)}, ${cx.toFixed(1)} ${y1.toFixed(1)}, ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+    }
+    const area=`${line} L ${W} ${H} L 0 ${H} Z`;
+    return {line, area};
+  }
+
+  setTab(t){ this.setState({ tab:t }); }
+  resetAll(){ this.setState({ flaky:100, latency:1, slowMin:500, slowMax:3000, down:{redis:false,kafka:false}, cb:'half-open' }); }
+  toggleDown(key){ const d={...this.state.down}; d[key]=!d[key]; this.setState({ down:d }); }
+
+  renderVals(){
+    const accent = this.props.accent ?? '#6366f1';
+    const accentDeep = this.props.accentDeep ?? '#4f46e5';
+    const accentSoft = this.props.accentSoft ?? '#eef0ff';
+    const accentGlow = accent + '66';
+    this.accent = accent;
+    const tab = this.state.tab;
+
+    // ---- nav ----
+    const navDef = [
+      { id:'chaos', label:'Chaos', icon:'flame' },
+      { id:'metrics', label:'Metrics', icon:'metrics' },
+      { id:'data', label:'Data', icon:'data' }
+    ];
+    const nav = navDef.map(n=>({
+      label:n.label, icon:n.icon, badge:'',
+      onClick: ()=>this.setTab(n.id),
+      style: `display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:11px;font-size:13.5px;font-weight:700;cursor:pointer;color:${tab===n.id?accentDeep:'#6b7185'};background:${tab===n.id?accentSoft:'transparent'};`,
+      badgeStyle:''
+    }));
+
+    const titles = {
+      chaos:['Chaos','Inject faults, latency & service outages'],
+      metrics:['Metrics','Live activity across all mocked routes'],
+      data:['Data','Seeded in-memory collections']
+    };
+
+    // ---- chaos: slider tracks (filled portion in accent) ----
+    const fill=(pct)=>`--acc:${accent};background:linear-gradient(90deg, ${accent} 0%, ${accent} ${pct}%, #e9eaf2 ${pct}%, #e9eaf2 100%);`;
+    const flakyTrack = fill(this.state.flaky);
+    const latencyTrack = fill(this.state.latency/5*100);
+
+    // ---- chaos: toggles (Redis, Kafka) ----
+    const toggleDef=[ {key:'redis', label:'Redis down'}, {key:'kafka', label:'Kafka down'} ];
+    const toggles = toggleDef.map(t=>{
+      const isDown=this.state.down[t.key];
+      const knob = `position:absolute;top:3px;${isDown?'left:calc(100% - 21px)':'left:3px'};width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(20,23,34,.3);transition:left .18s ease;`;
+      return {
+        label:t.label, dot: isDown?'#f43f5e':'#10b981',
+        text: isDown?'DOWN':'UP',
+        onClick: ()=>this.toggleDown(t.key),
+        pillStyle: `position:relative;display:inline-flex;align-items:center;width:74px;height:24px;border-radius:999px;cursor:pointer;background:${isDown?'#f43f5e':'#d6dae6'};transition:background .18s ease;`,
+        textStyle: `position:absolute;${isDown?'left:9px':'right:9px'};font-size:10px;font-weight:800;letter-spacing:0.4px;color:#fff;`,
+        knobStyle: knob
+      };
+    });
+
+    // ---- chaos: circuit breaker segmented ----
+    const cbDef=[ {id:'closed',label:'closed',c:'#10b981'}, {id:'half-open',label:'half-open',c:'#f59e0b'}, {id:'open',label:'open',c:'#f43f5e'} ];
+    const cbOptions = cbDef.map(o=>{
+      const on=this.state.cb===o.id;
+      return { label:o.label, onClick:()=>this.setState({cb:o.id}),
+        style:`font-size:12px;font-weight:700;padding:6px 13px;border-radius:8px;cursor:pointer;font-family:'JetBrains Mono',monospace;color:${on?'#fff':'#8a90a3'};background:${on?o.c:'transparent'};` };
+    });
+    const cbColor = (cbDef.find(o=>o.id===this.state.cb)||{}).c || '#f59e0b';
+    const cbBadgeStyle = `font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;color:${cbColor};background:${cbColor}18;border:1px solid ${cbColor}3a;padding:7px 12px;border-radius:9px;`;
+
+    // ---- metrics ----
+    const kpiDef = [
+      { label:'Requests / min', icon:'pulse', value:'412', delta:'12.4%', up:true, tint:accent, spark:[20,24,22,30,28,38,44,40,52], good:true },
+      { label:'Active routes', icon:'bolt', value:'24', delta:'2', up:true, tint:'#10b981', spark:[18,18,20,19,22,21,24,24,24], good:true },
+      { label:'Avg latency', icon:'clock', value:'42ms', delta:'8.1%', up:false, tint:'#0ea5e9', spark:[44,46,42,48,45,40,38,42,42], good:true },
+      { label:'Failed / min', icon:'alert', value:'6', delta:'5.2%', up:false, tint:'#f43f5e', spark:[40,36,38,30,34,28,22,20,18], good:true }
+    ];
+    const kpis = kpiDef.map(k=>({
+      label:k.label, icon:k.icon, value:k.value, delta:k.delta, deltaUp:String(k.up),
+      deltaColor: k.good ? '#10b981' : '#f43f5e', sparkColor: k.tint, spark: this.sparkPath(k.spark),
+      iconWrap: `width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:${k.tint};background:${k.tint}18;`
+    }));
+
+    const series = this.state.series || this.defaultSeries();
+    const {line, area} = this.areaPaths(series);
+
+    const C = 2*Math.PI*62;
+    const segDef=[
+      { label:'2xx Success', color:'#10b981', pct:0.882, count:'42.5k' },
+      { label:'4xx Client', color:'#f59e0b', pct:0.094, count:'4.5k' },
+      { label:'5xx Server', color:'#f43f5e', pct:0.024, count:'1.2k' }
+    ];
+    let cum=0;
+    const donut=segDef.map(s=>{
+      const len=s.pct*C; const gap=4;
+      const seg={ label:s.label, color:s.color, count:s.count, pct:(s.pct*100).toFixed(1)+'%',
+        dash:`${Math.max(len-gap,0).toFixed(1)} ${(C-Math.max(len-gap,0)).toFixed(1)}`, offset:(-cum).toFixed(1) };
+      cum+=len; return seg;
+    });
+
+    const mColors={ GET:'#10b981', POST:accent, PUT:'#0ea5e9', DELETE:'#f43f5e', PATCH:'#f59e0b' };
+    const baseFeed=[
+      { method:'GET', path:'/api/v1/users/42', status:'200', latency:'28ms', time:'just now' },
+      { method:'POST', path:'/api/v1/orders', status:'201', latency:'64ms', time:'4s ago' },
+      { method:'GET', path:'/api/v1/products/88', status:'200', latency:'19ms', time:'9s ago' },
+      { method:'DELETE', path:'/api/v1/cart/12', status:'500', latency:'112ms', time:'15s ago' },
+      { method:'PUT', path:'/api/v1/users/7', status:'200', latency:'47ms', time:'22s ago' },
+      { method:'GET', path:'/api/v1/flaky', status:'404', latency:'33ms', time:'30s ago' },
+      { method:'PATCH', path:'/api/v1/sessions', status:'200', latency:'51ms', time:'41s ago' }
+    ];
+    const rawFeed = this.state.feed || baseFeed;
+    const requests = rawFeed.map(r=>{
+      const col = r.color || mColors[r.method] || accent;
+      const sc = r.statusColor || (r.status[0]==='2' ? '#10b981' : r.status[0]==='4' ? '#f59e0b' : '#f43f5e');
+      const latNum = parseInt(r.latency,10);
+      return { method:r.method, path:r.path, status:r.status, statusColor:sc, latency:r.latency,
+        latColor: latNum>90 ? '#f59e0b' : '#6b7185', time:r.time,
+        methodStyle: `font-family:'JetBrains Mono',monospace;font-size:11.5px;font-weight:700;color:${col};background:${col}16;padding:3px 8px;border-radius:7px;width:fit-content;letter-spacing:0.3px;` };
+    });
+
+    // ---- data ----
+    const collections = [
+      { name:'users', records:'1,204', seeded:'2m ago', glyph:'U', tint:accent },
+      { name:'orders', records:'8,931', seeded:'2m ago', glyph:'O', tint:'#0ea5e9' },
+      { name:'products', records:'342', seeded:'11m ago', glyph:'P', tint:'#10b981' },
+      { name:'sessions', records:'5,670', seeded:'just now', glyph:'S', tint:'#f59e0b' }
+    ];
+
+    return {
+      accent, accentDeep, accentSoft, accentGlow, nav,
+      pageTitle: titles[tab][0], pageSub: titles[tab][1],
+      isChaos: tab==='chaos', isMetrics: tab==='metrics', isData: tab==='data',
+      // chaos
+      flaky:this.state.flaky, latency:this.state.latency.toFixed(1), slowMin:this.state.slowMin, slowMax:this.state.slowMax,
+      flakyTrack, latencyTrack, toggles, cbOptions, cb:this.state.cb, cbBadgeStyle,
+      onFlaky:(e)=>this.setState({flaky:Number(e.target.value)}),
+      onLatency:(e)=>this.setState({latency:Number(e.target.value)}),
+      onSlowMin:(e)=>this.setState({slowMin:Number(e.target.value)}),
+      onSlowMax:(e)=>this.setState({slowMax:Number(e.target.value)}),
+      reset:()=>this.resetAll(),
+      // metrics
+      kpis, donut, requests, areaPath: area, linePath: line,
+      // data
+      collections
+    };
+  }
+}
+</script>
+</body>
+</html>

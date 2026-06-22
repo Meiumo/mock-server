@@ -1,0 +1,109 @@
+name: status
+description: Shows live status of all system components - server, Redis, Kafka, chaos state
+runtime: bash
+tags: [dev, ops]
+
+params:
+  base_url:
+    type: string
+    default: "http://localhost:8080"
+
+run: |
+  BASE="{{ .base_url }}"
+  OK="✓"
+  FAIL="✗"
+  WARN="~"
+
+  echo "=== System status: $BASE ==="
+  echo ""
+
+  # ---- server ----
+  echo "[ Server ]"
+  health=$(curl -s -o /dev/null -w "%{http_code}" --max-time 2 "$BASE/health")
+  if [ "$health" = "200" ]; then
+    echo "  $OK  health        UP"
+  else
+    echo "  $FAIL health        DOWN (http $health)"
+  fi
+
+  # ---- ready / infra ----
+  echo ""
+  echo "[ Infrastructure ]"
+  ready_body=$(curl -s --max-time 3 "$BASE/ready")
+  ready_code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 3 "$BASE/ready")
+
+  if [ "$ready_code" = "200" ]; then
+    echo "  $OK  ready         all dependencies reachable"
+  else
+    echo "  $WARN ready         degraded (http $ready_code)"
+    echo "$ready_body" | grep -o '"[a-z]*":"[^"]*"' | while IFS= read -r issue; do
+      echo "        issue: $issue"
+    done
+  fi
+
+  # ---- Redis: probe via /ready issues ----
+  if echo "$ready_body" | grep -q '"redis"'; then
+    echo "  $FAIL redis         unreachable or chaos:forced-down"
+  else
+    echo "  $OK  redis         reachable"
+  fi
+
+  # ---- Kafka: try publishing a test event ----
+  kafka_body=$(curl -s --max-time 3 -X POST "$BASE/api/v1/events" \
+    -H "Content-Type: application/json" \
+    -d '{"topic":"_status_check","ping":true}')
+  kafka_code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 3 -X POST "$BASE/api/v1/events" \
+    -H "Content-Type: application/json" \
+    -d '{"topic":"_status_check","ping":true}')
+
+  if [ "$kafka_code" = "200" ]; then
+    echo "  $OK  kafka         reachable, published to _status_check"
+  else
+    err=$(echo "$kafka_body" | grep -o '"error":"[^"]*"' | cut -d'"' -f4)
+    echo "  $FAIL kafka         unavailable - ${err:-http $kafka_code}"
+  fi
+
+  # ---- chaos state ----
+  echo ""
+  echo "[ Chaos state ]"
+  chaos=$(curl -s --max-time 2 "$BASE/admin/chaos")
+  if [ -z "$chaos" ]; then
+    echo "  $FAIL could not reach /admin/chaos"
+  else
+    flaky=$(echo "$chaos"    | grep -o '"flaky_rate":[0-9.]*'         | cut -d: -f2)
+    latency=$(echo "$chaos"  | grep -o '"latency_multiplier":[0-9.]*' | cut -d: -f2)
+    cb=$(echo "$chaos"       | grep -o '"circuit_breaker":"[^"]*"'    | cut -d'"' -f4)
+    redis_d=$(echo "$chaos"  | grep -o '"redis_down":[a-z]*'          | cut -d: -f2)
+    kafka_d=$(echo "$chaos"  | grep -o '"kafka_down":[a-z]*'          | cut -d: -f2)
+    slow_min=$(echo "$chaos" | grep -o '"slow_min_ms":[0-9]*'         | cut -d: -f2)
+    slow_max=$(echo "$chaos" | grep -o '"slow_max_ms":[0-9]*'         | cut -d: -f2)
+
+    flaky_pct=$(echo "$flaky * 100" | bc 2>/dev/null | cut -d. -f1)
+    [ -z "$flaky_pct" ] && flaky_pct=$(awk "BEGIN{printf \"%d\", $flaky * 100}")
+
+    [ "$cb" = "closed" ]    && cb_mark="$OK" || cb_mark="$WARN"
+    [ "$redis_d" = "false" ] && rd_mark="$OK" || rd_mark="$FAIL"
+    [ "$kafka_d" = "false" ] && kd_mark="$OK" || kd_mark="$FAIL"
+
+    echo "  $cb_mark  circuit_breaker  $cb"
+    echo "     flaky_rate       ${flaky_pct}%"
+    echo "     latency_mult     ${latency}x"
+    echo "     slow_range       ${slow_min}ms - ${slow_max}ms"
+    echo "  $rd_mark  redis_down       $redis_d"
+    echo "  $kd_mark  kafka_down       $kafka_d"
+  fi
+
+  # ---- metrics summary ----
+  echo ""
+  echo "[ Metrics ]"
+  metrics=$(curl -s --max-time 2 "$BASE/metrics")
+  if [ -z "$metrics" ]; then
+    echo "  $FAIL could not reach /metrics"
+  else
+    total=$(echo "$metrics" | grep '^mock_requests_total' | awk '{sum+=$2} END{print sum+0}')
+    routes=$(echo "$metrics" | grep '^mock_requests_total' | wc -l | tr -d ' ')
+    echo "  $OK  total requests   $total"
+    echo "     active routes    $routes"
+  fi
+
+  echo ""

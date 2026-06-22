@@ -1,0 +1,13 @@
+# binaries
+/server
+/loadgen
+/tmp/
+
+# Go build cache
+*.test
+*.out
+
+# editor
+.idea/
+.vscode/
+*.swp

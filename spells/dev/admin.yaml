@@ -1,0 +1,14 @@
+name: admin
+description: Start the admin UI dev server (Vite, hot-reload, proxy to :8080)
+runtime: bash
+tags: [dev, admin]
+
+params:
+  port:
+    type: int
+    default: 5173
+
+run: |
+  ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+  cd "$ROOT/admin"
+  npm run dev -- --port {{ .port }}

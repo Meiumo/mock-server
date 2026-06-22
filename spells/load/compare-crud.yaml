@@ -1,0 +1,39 @@
+name: compare-crud
+description: Runs blast twice (pure GET mixed vs mixed-crud with POSTs) and prints both histograms side-by-side so you can see write contention impact on p99
+runtime: bash
+tags: [load, stress, crud]
+
+params:
+  base_url:
+    type: string
+    default: "http://localhost:8080"
+  concurrency:
+    type: int
+    default: 50
+    min: 1
+    max: 500
+  duration:
+    type: string
+    default: "30s"
+
+run: |
+  set -e
+  ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+  go build -o /tmp/loadgen "$ROOT/cmd/loadgen"
+
+  echo "=== RUN 1: mixed (GET only) ==="
+  /tmp/loadgen \
+    -mode blast \
+    -base "{{ .base_url }}" \
+    -concurrency {{ .concurrency }} \
+    -duration "{{ .duration }}" \
+    -endpoint mixed
+
+  echo ""
+  echo "=== RUN 2: mixed-crud (60% GET / 20% POST user / 20% POST order) ==="
+  /tmp/loadgen \
+    -mode blast \
+    -base "{{ .base_url }}" \
+    -concurrency {{ .concurrency }} \
+    -duration "{{ .duration }}" \
+    -endpoint mixed-crud

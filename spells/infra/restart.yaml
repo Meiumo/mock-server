@@ -1,0 +1,42 @@
+name: restart
+description: Restart all workloads in the cluster
+runtime: bash
+tags: [infra, k8s]
+
+params:
+  kubeconfig:
+    type: string
+    default: "~/.kube/config-k3s"
+    required: false
+
+run: |
+  set -e
+  export KUBECONFIG="$HOME/.kube/config-k3s"
+
+  echo "==> mock-server"
+  kubectl rollout restart deployment/mock-server -n mock-server
+
+  echo "==> Prometheus"
+  kubectl rollout restart statefulset/prometheus -n monitoring
+
+  echo "==> Grafana"
+  kubectl rollout restart statefulset/grafana -n monitoring
+
+  echo "==> Alertmanager"
+  kubectl rollout restart statefulset/alertmanager -n monitoring
+
+  echo "==> node-exporter"
+  kubectl rollout restart daemonset/node-exporter -n monitoring
+
+  echo "==> cAdvisor"
+  kubectl rollout restart daemonset/cadvisor -n monitoring
+
+  echo ""
+  echo "==> Waiting for rollout..."
+  kubectl rollout status deployment/mock-server -n mock-server
+  kubectl rollout status statefulset/prometheus -n monitoring
+
+  echo ""
+  echo "==> Pods status"
+  kubectl get pods -n mock-server
+  kubectl get pods -n monitoring

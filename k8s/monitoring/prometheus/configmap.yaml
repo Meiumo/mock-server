@@ -1,0 +1,100 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: monitoring
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 15s
+
+    rule_files:
+      - /etc/prometheus/rules/*.yaml
+
+    alerting:
+      alertmanagers:
+        - static_configs:
+            - targets: ['alertmanager-service:9093']
+
+    scrape_configs:
+      - job_name: 'kubernetes-pods'
+        kubernetes_sd_configs:
+          - role: pod
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+            action: keep
+            regex: "true"
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+            action: replace
+            target_label: __metrics_path__
+            regex: (.+)
+          - source_labels: [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
+            action: replace
+            target_label: __address__
+            regex: ([^:]+)(?::\d+)?;(\d+)
+            replacement: $1:$2
+
+  recording_rules.yaml: |
+    groups:
+      - name: cpu_rules
+        interval: 30s
+        rules:
+          - record: instance:node_cpu_utilization:avg5m
+            expr: |
+              100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)
+
+          - record: instance:node_memory_utilization:ratio
+            expr: |
+              100 * (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes))
+
+  alert_rules.yaml: |
+    groups:
+      - name: mock-server
+        rules:
+          - alert: HighErrorRate
+            expr: rate(mock_requests_total{status=~"5.."}[5m]) > 0.1
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "High error rate on mock-server"
+              description: "Error rate is {{ $value }} req/s"
+
+          - alert: HighLatency
+            expr: histogram_quantile(0.99, rate(mock_request_duration_seconds_bucket[5m])) > 1
+            for: 1m
+            labels:
+              severity: warning
+            annotations:
+              summary: "High latency on mock-server"
+              description: "p99 latency is {{ $value }}s"
+
+          - alert: PodDown
+            expr: up == 0
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Pod is down"
+              description: "{{ $labels.job }} is down"
+
+          - alert: HighCPUUsage
+            expr: instance:node_cpu_utilization:avg5m > 80
+            for: 30s
+            labels:
+              severity: warning
+            annotations:
+              summary: "High CPU usage on {{ $labels.instance }}"
+              description: "CPU usage is {{ $value | printf \"%.2f\" }}% for more than 5 minutes."
+
+          - alert: DiskSpaceLow
+            expr: (node_filesystem_avail_bytes / node_filesystem_size_bytes) * 100 < 10
+            for: 10m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Low disk space on {{ $labels.instance }}"
+              description: "Disk space is below 10% for more than 10 minutes. – the service gonna run out of disk space!"
+      
+      

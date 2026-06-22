@@ -1,0 +1,32 @@
+name: blast
+description: Sustained load - fixed concurrency for a given duration, prints latency histogram
+runtime: bash
+tags: [load, stress]
+
+params:
+  base_url:
+    type: string
+    default: "http://192.168.139.205"
+  concurrency:
+    type: int
+    default: 20
+    min: 1
+    max: 5000
+  duration:
+    type: string
+    default: "30s"
+  endpoint:
+    type: enum
+    values: [users, orders, flaky, slow, throttled, mixed, mixed-crud]
+    default: mixed
+
+run: |
+  set -e
+  ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+  go build -o /tmp/loadgen "$ROOT/cmd/loadgen"
+  /tmp/loadgen \
+    -mode blast \
+    -base "{{ .base_url }}" \
+    -concurrency {{ .concurrency }} \
+    -duration "{{ .duration }}" \
+    -endpoint "{{ .endpoint }}"

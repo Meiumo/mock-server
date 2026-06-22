@@ -1,0 +1,89 @@
+name: set
+description: Mutate chaos state at runtime. Pass only the fields you want to change.
+runtime: bash
+tags: [chaos]
+
+params:
+  base_url:
+    type: string
+    default: "http://localhost:8080"
+  # Use explicit string so "0" and "0.0" are not falsy in templates.
+  # Leave empty to skip the field.
+  flaky_rate:
+    type: string
+    default: ""
+    required: false
+  latency_multiplier:
+    type: string
+    default: ""
+    required: false
+  slow_min_ms:
+    type: string
+    default: ""
+    required: false
+  slow_max_ms:
+    type: string
+    default: ""
+    required: false
+  redis_down:
+    type: string
+    default: ""
+    required: false
+  kafka_down:
+    type: string
+    default: ""
+    required: false
+  circuit_breaker:
+    type: string
+    default: ""
+    required: false
+  cb_open_seconds:
+    type: int
+    default: 30
+
+run: |
+  BASE="{{ .base_url }}"
+
+  # Build JSON payload from non-empty params only.
+  python3 - <<'PYEOF'
+  import json, subprocess, sys
+
+  fields = {
+    "flaky_rate":          ("{{ .flaky_rate }}",          float),
+    "latency_multiplier":  ("{{ .latency_multiplier }}",  float),
+    "slow_min_ms":         ("{{ .slow_min_ms }}",         int),
+    "slow_max_ms":         ("{{ .slow_max_ms }}",         int),
+    "redis_down":          ("{{ .redis_down }}",          lambda v: v.lower() == "true"),
+    "kafka_down":          ("{{ .kafka_down }}",          lambda v: v.lower() == "true"),
+    "circuit_breaker":     ("{{ .circuit_breaker }}",     str),
+    "cb_open_seconds":     ("{{ .cb_open_seconds }}",     int),
+  }
+
+  payload = {}
+  for key, (raw, cast) in fields.items():
+    raw = raw.strip()
+    if raw == "" or raw == "0" and key == "cb_open_seconds":
+      continue
+    if raw == "" :
+      continue
+    try:
+      payload[key] = cast(raw)
+    except Exception as e:
+      print(f"skip {key}: {e}", file=sys.stderr)
+
+  if not payload:
+    print("Nothing to set. Pass at least one parameter.", file=sys.stderr)
+    sys.exit(1)
+
+  body = json.dumps(payload)
+  print("Sending:", body)
+  r = subprocess.run(
+    ["curl", "-sf", "-X", "POST", "{{ .base_url }}/admin/chaos",
+     "-H", "Content-Type: application/json", "-d", body],
+    capture_output=True, text=True
+  )
+  if r.returncode != 0:
+    print("Error:", r.stderr, file=sys.stderr)
+    sys.exit(1)
+  print(json.dumps(json.loads(r.stdout), indent=2))
+  PYEOF
